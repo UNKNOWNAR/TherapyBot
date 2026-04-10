@@ -3,6 +3,7 @@ langchain
 langchain-core
 langchain-google-genai
 langchain-text-splitters
+langchain-groq
 langgraph
 chromadb
 sentence-transformers

@@ -1,11 +1,13 @@
 """
 Main orchestration pipeline.
-Wires: safety check → dual RAG → system prompt → Gemini LLM → post-processing → memory storage.
+Wires: safety check → dual RAG → system prompt → LLM → post-processing → memory storage.
 """
 
 import re
 import os
+import time
 from dotenv import load_dotenv
+from langchain_groq import ChatGroq
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 
@@ -16,15 +18,43 @@ from memory import PersonalMemory
 
 load_dotenv()
 
+# ── Model switch ──────────────────────────────────────────────────────────────
+# For TESTING  → USE_GROQ = True   (14,400 req/day free, blazing fast)
+# For DEMO DAY → USE_GROQ = False  (Gemini 2.5 Flash, fresh daily quota)
+USE_GROQ = True
+
 
 class TherapyPipeline:
     def __init__(self):
-        self.llm = ChatGoogleGenerativeAI(
-            model="gemini-2.5-flash",
-            google_api_key=os.getenv("GOOGLE_API_KEY"),
-            temperature=0.7,
-        )
+        if USE_GROQ:
+            self.llm = ChatGroq(
+                model="llama-3.3-70b-versatile",
+                api_key=os.getenv("GROQ_API_KEY"),
+                temperature=0.7,
+            )
+        else:
+            self.llm = ChatGoogleGenerativeAI(
+                model="gemini-2.5-flash",
+                google_api_key=os.getenv("GOOGLE_API_KEY"),
+                temperature=0.7,
+            )
         self.therapist_rag = TherapistRAG()
+
+    def _invoke_with_retry(self, messages, retries: int = 3) -> str:
+        """Invoke LLM with exponential backoff on 429 rate-limit errors."""
+        for attempt in range(retries):
+            try:
+                result = self.llm.invoke(messages)
+                return result.content
+            except Exception as e:
+                err = str(e)
+                if "429" in err or "RESOURCE_EXHAUSTED" in err:
+                    wait = (attempt + 1) * 15  # 15s, 30s, 45s
+                    print(f"Rate limited. Retrying in {wait}s... (attempt {attempt+1}/{retries})")
+                    time.sleep(wait)
+                else:
+                    raise
+        raise RuntimeError("LLM rate limit not resolved after retries. Please wait a few minutes.")
 
     def process_message(
         self,
@@ -58,8 +88,8 @@ class TherapyPipeline:
         messages.append(HumanMessage(content=user_message))
 
         # 5. LLM call
-        result = self.llm.invoke(messages)
-        raw_response = result.content
+        raw_response = self._invoke_with_retry(messages)
+
 
         # 6. Post-process — extract [SIGNAL] tag and clean response
         signal = ""

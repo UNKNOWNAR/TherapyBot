@@ -94,38 +94,43 @@ class PersonalMemory:
         Query personal memory for relevant context from earlier in the conversation.
         Returns formatted string for injection into system prompt.
         """
-        if self.collection.count() == 0:
+        try:
+            count = self.collection.count()
+            if count == 0:
+                return ""
+
+            actual_n = min(n_results, count)
+
+            results = self.collection.query(
+                query_texts=[user_message],
+                n_results=actual_n,
+            )
+
+            if not results["documents"] or not results["documents"][0]:
+                return ""
+
+            memory_parts = []
+            for doc, meta in zip(results["documents"][0], results["metadatas"][0]):
+                entity = meta.get("entity", "none")
+                emotion = meta.get("emotional_state", "unknown")
+                event = meta.get("linked_event", "none")
+
+                parts = [f"- {doc}"]
+                details = []
+                if entity != "none":
+                    details.append(f"entity: {entity}")
+                if emotion != "unknown":
+                    details.append(f"emotion: {emotion}")
+                if event != "none":
+                    details.append(f"event: {event}")
+                if details:
+                    parts.append(f"  ({', '.join(details)})")
+
+                memory_parts.append("".join(parts))
+
+            return "\n".join(memory_parts)
+
+        except Exception as e:
+            # Catches ChromaDB InternalError when HNSW index doesn't exist yet
+            # gracefully degrades if there are no vectors stored yet.
             return ""
-
-        # Don't request more results than we have
-        actual_n = min(n_results, self.collection.count())
-
-        results = self.collection.query(
-            query_texts=[user_message],
-            n_results=actual_n,
-        )
-
-        if not results["documents"] or not results["documents"][0]:
-            return ""
-
-        memory_parts = []
-        for doc, meta in zip(results["documents"][0], results["metadatas"][0]):
-            entity = meta.get("entity", "none")
-            emotion = meta.get("emotional_state", "unknown")
-            event = meta.get("linked_event", "none")
-            timestamp = meta.get("timestamp", "")
-
-            parts = [f"- {doc}"]
-            details = []
-            if entity != "none":
-                details.append(f"entity: {entity}")
-            if emotion != "unknown":
-                details.append(f"emotion: {emotion}")
-            if event != "none":
-                details.append(f"event: {event}")
-            if details:
-                parts.append(f"  ({', '.join(details)})")
-
-            memory_parts.append("".join(parts))
-
-        return "\n".join(memory_parts)
