@@ -1,8 +1,11 @@
 streamlit
 langchain
-langchain-google-genai
 langchain-core
+langchain-google-genai
+langchain-text-splitters
+langgraph
 chromadb
 sentence-transformers
 datasets
+google-genai
 python-dotenv

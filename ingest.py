@@ -9,7 +9,7 @@ import os
 import chromadb
 from chromadb.utils import embedding_functions
 from datasets import load_dataset
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 CHROMA_DB_PATH = os.path.join(os.path.dirname(__file__), "chroma_db")
 COLLECTION_NAME = "therapist_kb"
