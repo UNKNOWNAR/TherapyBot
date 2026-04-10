@@ -30,8 +30,9 @@ Extract the following (respond in EXACTLY this JSON format, no extra text):
 
 class PersonalMemory:
     def __init__(self, session_id: str):
-        self.session_id = session_id
-        self.collection_name = f"memory_{session_id}"
+        # We now use a GLOBAL collection for the user to ensure cross-session continuity
+        # while keeping the session_id available for metadata if needed.
+        self.collection_name = "user_permanent_memory"
         self.client = chromadb.PersistentClient(path=CHROMA_DB_PATH)
         self.ef = embedding_functions.SentenceTransformerEmbeddingFunction(
             model_name=EMBEDDING_MODEL
@@ -41,6 +42,7 @@ class PersonalMemory:
             embedding_function=self.ef,
             metadata={"hnsw:space": "cosine"},
         )
+        self.session_id = session_id
 
     def store(self, user_message: str, bot_response: str, llm_client) -> None:
         """
@@ -78,8 +80,11 @@ class PersonalMemory:
         doc_id = f"mem_{uuid.uuid4().hex[:12]}"
         timestamp = datetime.now().isoformat()
 
+        # We store the raw user message + summary to ensure maximum recall accuracy
+        full_document = f"User said: {user_message}\nSummary: {extracted.get('summary', '')}"
+
         self.collection.add(
-            documents=[extracted.get("summary", user_message[:200])],
+            documents=[full_document],
             metadatas=[{
                 "entity": extracted.get("entity", "none"),
                 "emotional_state": extracted.get("emotional_state", "unknown"),

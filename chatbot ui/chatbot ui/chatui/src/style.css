@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fffafa; /* Ultra-light rose white */
+  --foreground: #1c1c1c;
+  --sidebar-blur: rgba(252, 253, 254, 0.7);
+  --chat-tint: #fff5f6;
+  --accent-gradient: linear-gradient(135deg, #e11d48 0%, #fb7185 100%);
+  --accent-glow: rgba(225, 29, 72, 0.15);
+}
+
+body, html, #root {
+  background-color: var(--background);
+  color: var(--foreground);
+  margin: 0;
+  padding: 0;
+  border: none !important;
+  outline: none !important;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+}
+
+@layer components {
+  /* Premium Glassmorphism */
+  .glass-sidebar {
+    @apply bg-white/70 backdrop-blur-3xl border-r border-[#fecaca]/30;
+  }
+
+  /* Asymmetrical Elegant Bubbles */
+  .chat-bubble-user {
+    @apply bg-white border border-[#fecaca]/40 text-slate-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[22px] rounded-tr-[4px] py-4 px-6 max-w-full font-medium leading-relaxed;
+  }
+  
+  .chat-bubble-ai {
+    @apply bg-transparent text-[#1c1c1c] py-4 px-2 max-w-full leading-[1.7] text-[16px];
+  }
+  
+  .sidebar-btn {
+    @apply flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-[16px] bg-gradient-to-r from-[#e11d48] to-[#fb7185] text-white text-sm font-bold transition-all shadow-[0_10px_20px_rgba(225,29,72,0.2)] hover:shadow-[0_15px_30px_rgba(225,29,72,0.3)] hover:-translate-y-0.5 active:translate-y-0;
+  }
+
+  .sidebar-item {
+    @apply flex items-center gap-3 p-4 rounded-[16px] transition-all cursor-pointer hover:bg-white hover:shadow-sm text-slate-400 hover:text-slate-900 border border-transparent hover:border-slate-100;
+  }
+  
+  .sidebar-item-active {
+    @apply bg-white shadow-[0_4px_20px_rgba(0,0,0,0.03)] border-[#fecaca]/50 text-slate-900 font-bold border;
+  }
+}
+
+/* Smooth Fade and Slide-up for messages */
+@keyframes messageSlideIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.message-animate {
+  animation: messageSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Custom Scrollbar - Minimalist */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #fee2e2; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #fecaca; }

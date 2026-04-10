@@ -7,6 +7,7 @@ import uuid
 import streamlit as st
 from pipeline import TherapyPipeline
 from memory import PersonalMemory
+from sessions_store import save_session, load_session, list_sessions
 
 # Page config
 st.set_page_config(
@@ -187,12 +188,52 @@ with st.sidebar:
     st.markdown("---")
 
     if st.button("✦ New Session", use_container_width=True):
+        # Save current session before clearing
+        if st.session_state.get("conversation_history"):
+            save_session(
+                st.session_state.session_id,
+                st.session_state.conversation_history,
+                st.session_state.signals,
+            )
         st.session_state.clear()
         st.rerun()
 
     st.markdown("---")
 
     show_debug = st.toggle("🔍 Show Signal Detection", value=False)
+
+    # ── Previous Sessions ────────────────────────────────────────────────────
+    past_sessions = list_sessions()
+    # Filter out current session
+    current_id = st.session_state.get("session_id", "")
+    past_sessions = [s for s in past_sessions if s["session_id"] != current_id]
+
+    if past_sessions:
+        st.markdown("---")
+        st.markdown("**Previous Sessions**")
+        for sess in past_sessions[:8]:  # Show last 8
+            label = f"💬 {sess['title'][:38]}" if sess["title"] else "💬 Untitled"
+            turns = sess["message_count"]
+            caption = f"{turns} turn{'s' if turns != 1 else ''}"
+            col1, col2 = st.columns([4, 1])
+            with col1:
+                if st.button(label, key=f"sess_{sess['session_id']}", use_container_width=True, help=caption):
+                    # Save current before switching
+                    if st.session_state.get("conversation_history"):
+                        save_session(
+                            st.session_state.session_id,
+                            st.session_state.conversation_history,
+                            st.session_state.signals,
+                        )
+                    loaded = load_session(sess["session_id"])
+                    if loaded:
+                        st.session_state.clear()
+                        st.session_state.session_id = loaded["session_id"]
+                        st.session_state.conversation_history = loaded["conversation_history"]
+                        st.session_state.signals = loaded["signals"]
+                        st.session_state.pipeline = TherapyPipeline()
+                        st.session_state.memory = PersonalMemory(loaded["session_id"])
+                        st.rerun()
 
     st.markdown("---")
     st.markdown(
@@ -263,3 +304,10 @@ if user_input:
         {"role": "assistant", "content": result["response"]}
     )
     st.session_state.signals.append(result["signal"])
+
+    # Auto-save after every reply
+    save_session(
+        st.session_state.session_id,
+        st.session_state.conversation_history,
+        st.session_state.signals,
+    )

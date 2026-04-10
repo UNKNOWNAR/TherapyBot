@@ -28,23 +28,28 @@ class TherapistRAG:
         Query therapist KB for relevant therapeutic responses.
         Returns formatted context string for injection into system prompt.
         """
-        results = self.collection.query(
-            query_texts=[user_message],
-            n_results=n_results,
-        )
+        try:
+            results = self.collection.query(
+                query_texts=[user_message],
+                n_results=n_results,
+            )
 
-        if not results["documents"] or not results["documents"][0]:
+            if not results.get("documents") or not results["documents"][0]:
+                return ""
+
+            context_parts = []
+            for i, (doc, meta) in enumerate(
+                zip(results["documents"][0], results["metadatas"][0]), 1
+            ):
+                topic = meta.get("topic", "general")
+                title = meta.get("questionTitle", "")
+                header = f"[Therapist Response {i} — Topic: {topic}]"
+                if title:
+                    header += f" (Re: {title})"
+                context_parts.append(f"{header}\n{doc}")
+
+            return "\n\n".join(context_parts)
+        except Exception as e:
+            # Fallback if ChromaDB fails (e.g. hasn't been ingested yet)
+            print(f"Therapist RAG query error: {e}")
             return ""
-
-        context_parts = []
-        for i, (doc, meta) in enumerate(
-            zip(results["documents"][0], results["metadatas"][0]), 1
-        ):
-            topic = meta.get("topic", "general")
-            title = meta.get("questionTitle", "")
-            header = f"[Therapist Response {i} — Topic: {topic}]"
-            if title:
-                header += f" (Re: {title})"
-            context_parts.append(f"{header}\n{doc}")
-
-        return "\n\n".join(context_parts)
